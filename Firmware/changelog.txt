@@ -27,6 +27,18 @@ and includes this complete file in the downloadable package.
 - The Bluetooth updater allows up to 90 seconds for activation to reply and polls for confirmation during the longer handset-powered swap.
 - The release workflow builds, qualifies, and packages `eccr-low-power` alongside the existing production variants.
 
+### Fixed
+
+- Flush the queued UDS activation reply before rebooting into an OTA update, giving diagnostic clients a chance to receive the acknowledgement across all variants.
+- Close the slot 1 flash area after OTA image verification.
+- In low-power mode, compensate the supply-voltage ADC conversion using the measured reference voltage so low-battery reporting tracks the handset rail as the regulator drops out.
+
+### Qualification and tooling
+
+- The generated HIL manifest identifies dedicated handset power, the nominal 3.3 V supply and 2.95 V warning point, low-power mode, and flash-log availability. The harness uses these settings to select supply levels, log tests, and OTA timing.
+- Added bench checks for cold-boot time, sustained current, and OTA activation, brownout, confirmation, and retention over a cold boot. Added power-monitor regression coverage for the dedicated supply threshold.
+- Excluded the local historical `archive/` directory from repository tracking.
+
 ### Installation and bench results
 
 - First installation requires the merged SWD image to install the low-power MCUboot. Application OTA preserves the installed bootloader.
