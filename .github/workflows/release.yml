@@ -159,6 +159,7 @@ jobs:
           - AP_Aren
           - AP_Paul
           - eCCR_classic
+          - eccr-low-power
           - Sidewinder_Gabriel
           - TECME
     env:
@@ -422,6 +423,7 @@ jobs:
             "Firmware/release-output/DiveCANHead-AP_Aren-v${RELEASE_VERSION}.zip#AP_Aren firmware"
             "Firmware/release-output/DiveCANHead-AP_Paul-v${RELEASE_VERSION}.zip#AP_Paul firmware"
             "Firmware/release-output/DiveCANHead-eCCR_classic-v${RELEASE_VERSION}.zip#eCCR_classic firmware"
+            "Firmware/release-output/DiveCANHead-eccr-low-power-v${RELEASE_VERSION}.zip#eccr-low-power firmware"
             "Firmware/release-output/DiveCANHead-Sidewinder_Gabriel-v${RELEASE_VERSION}.zip#Sidewinder_Gabriel firmware"
             "Firmware/release-output/DiveCANHead-TECME-v${RELEASE_VERSION}.zip#TECME firmware"
             "Firmware/release-output/DiveCANHead-v${RELEASE_VERSION}-SHA256SUMS.txt#SHA-256 checksums"
@@ -466,6 +468,7 @@ jobs:
             "Firmware/release-output/DiveCANHead-AP_Aren-v${RELEASE_VERSION}.zip#AP_Aren firmware" \
             "Firmware/release-output/DiveCANHead-AP_Paul-v${RELEASE_VERSION}.zip#AP_Paul firmware" \
             "Firmware/release-output/DiveCANHead-eCCR_classic-v${RELEASE_VERSION}.zip#eCCR_classic firmware" \
+            "Firmware/release-output/DiveCANHead-eccr-low-power-v${RELEASE_VERSION}.zip#eccr-low-power firmware" \
             "Firmware/release-output/DiveCANHead-Sidewinder_Gabriel-v${RELEASE_VERSION}.zip#Sidewinder_Gabriel firmware" \
             "Firmware/release-output/DiveCANHead-TECME-v${RELEASE_VERSION}.zip#TECME firmware" \
             "Firmware/release-output/DiveCANHead-v${RELEASE_VERSION}-SHA256SUMS.txt#SHA-256 checksums" \

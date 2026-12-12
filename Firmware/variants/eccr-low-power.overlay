@@ -1,0 +1,5 @@
+#include "eCCR_classic.overlay"
+
+&vref {
+    status = "okay";
+};

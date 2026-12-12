@@ -215,6 +215,10 @@ def build_manifest(
         ("LI2S", "CONFIG_BATTERY_CHEMISTRY_LI2S"),
         ("LI3S", "CONFIG_BATTERY_CHEMISTRY_LI3S")], default="9V")
     v_nom, v_full, v_low = BATTERY_VOLTAGE.get(chemistry, BATTERY_VOLTAGE["9V"])
+    handset_warn_mv = int_cfg(cfg, "CONFIG_DIVECAN_HANDSET_WARN_MV", 0)
+    if handset_warn_mv:
+        v_nom = v_full = 3.3
+        v_low = handset_warn_mv / 1000
 
     ppo2_default = first_set(cfg, [
         ("PID", "CONFIG_PPO2_CONTROL_DEFAULT_PID"),
@@ -246,6 +250,7 @@ def build_manifest(
                 ("CAN", "CONFIG_POWER_MODE_CAN"),
                 ("BATTERY", "CONFIG_POWER_MODE_BATTERY")]),
             "battery_chemistry": chemistry,
+            "dedicated_handset_supply": bool(handset_warn_mv),
             # Volts the rig drives onto BATT_PWR. "low" mirrors the firmware's
             # power_math.c threshold for this chemistry.
             "battery_voltage_nominal": v_nom,
@@ -332,6 +337,8 @@ def build_manifest(
             "uds": True,
             "consensus_snapshot": True,
             "ota": True,
+            "flash_log": is_set(cfg, "CONFIG_FLASH_LOG"),
+            "low_power": is_set(cfg, "CONFIG_DIVECAN_LOW_POWER"),
             "menu": True,
             "poseidon_accessories": is_set(cfg, "CONFIG_POSEIDON_ACCESSORIES"),
         },

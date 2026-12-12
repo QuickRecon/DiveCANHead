@@ -673,3 +673,34 @@ the bootloader doesn't run there.
 _SD-card-equipped older hardware: full OTA cycle via the
 flash-disk-wrapper driver, SD-removal-during-OTA fault injection,
 FAT corruption recovery._
+
+## JR+ handset-power measurement build
+
+Build the `eccr-low-power` variant using its matching .conf and .overlay. Flash the merged image
+for the first installation so MCUboot also gets the 12 MHz clock. Application
+OTA preserves the installed bootloader. Use the low-power application image
+for subsequent updates to keep its startup clock and logging settings.
+
+B+ is the dedicated 3.3 V handset input. The head reports its measured voltage
+and warns at or below 2.95 V in the local battery monitor and DiveCAN STATUS
+and OBOE replies. DID 0xF234 reports 2.95 V regardless of the saved battery
+chemistry.
+
+The profile disables persistent FCB text and telemetry logging, including
+their startup mounts and the live UDS log backend that shares their settings.
+Settings, calibration, boot history, factory-image handling and OTA still
+use flash. The application verifies the staged image in 32-byte reads with
+8 ms recovery intervals. MCUboot paces external NOR reads and all flash writes and erases one
+physical sector or page at a time. It reads internal slot 0 at native speed
+for the mandatory SHA-256 check on every boot. Across three handset cold
+starts on JR+ v1.1, the first CAN frame appeared at 3.43 s and diagnostics
+answered at 3.95–3.96 s from power-on. Allow 90 s for the activation
+reply and at least four minutes for the application to return after the reply.
+
+On 2026-12-11 a JR+ v1.1 board completed a signed 0.0.3 to 1.2.3 update
+from handset power through a PPK2 in ampere-meter mode on B+/B−. With the
+existing board capacitance, activation took 57.6 s and the new image answered
+UDS 166.4 s after acknowledgement. POST confirmed the new image and it
+remained confirmed after a cold boot. The acknowledgement-to-UDS interval
+averaged 5.61 mA, with a 99th percentile of 21.02 mA. The handset sustained
+the update with these transients. A continuous 14 mA peak limit remains unmet.

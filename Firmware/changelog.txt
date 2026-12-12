@@ -14,6 +14,24 @@ and includes this complete file in the downloadable package.
 
 ## Unreleased
 
+## 0.0.4 - 2026-12-12
+
+### Added
+
+- Added the `eccr-low-power` firmware variant for JR+ v1.1 with a dedicated 3.3 V handset supply on B+. It reports handset supply voltage and warns at or below 2.95 V, independent of the saved battery chemistry.
+
+### Changed
+
+- The low-power application and MCUboot use a 12 MHz clock. OTA verification and MCUboot flash operations are paced to give the handset supply time to recover between operations.
+- The low-power variant disables persistent text and telemetry logging. Settings, calibration, boot history, factory-image handling, and OTA remain available.
+- The Bluetooth updater allows up to 90 seconds for activation to reply and polls for confirmation during the longer handset-powered swap.
+- The release workflow builds, qualifies, and packages `eccr-low-power` alongside the existing production variants.
+
+### Installation and bench results
+
+- First installation requires the merged SWD image to install the low-power MCUboot. Application OTA preserves the installed bootloader.
+- In a JR+ v1.1 handset-powered bench test, activation took 57.6 seconds and diagnostics returned 166.4 seconds after acknowledgement. The image confirmed and stayed confirmed through a cold boot. The measured 99th percentile during the swap was 21.02 mA. The continuous 14 mA peak target remains unmet.
+
 ## 0.0.3 - 2026-11-17
 
 ### Changed

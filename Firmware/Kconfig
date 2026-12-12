@@ -1,5 +1,21 @@
 mainmenu "DiveCAN Firmware"
 
+config DIVECAN_LOW_POWER
+	bool "Keep application boot at its runtime clock"
+	help
+	  Select this in the variant configuration to disable the
+	  boot clock boost alongside the corresponding MCUboot clock change.
+
+config DIVECAN_HANDSET_WARN_MV
+	int "Dedicated handset supply warning threshold (mV)"
+	depends on DIVECAN_LOW_POWER
+	range 0 3300
+	default 0
+	help
+	  A nonzero value selects a dedicated 3.3 V handset input on B+.
+	  Warn at or below this voltage regardless of saved battery chemistry.
+	  Zero uses the normal battery chemistry thresholds.
+
 rsource "drivers/solenoid/Kconfig"
 rsource "drivers/ads1x1x/Kconfig"
 rsource "src/Kconfig"

@@ -180,6 +180,16 @@ Status_t power_shutdown(const struct device *dev);
  */
 Numeric_t power_get_low_battery_threshold(void);
 
+/** Compare a B+ reading to the supplied warning threshold. */
+static inline bool power_below_warning(Numeric_t voltage, Numeric_t threshold)
+{
+#if defined(CONFIG_DIVECAN_HANDSET_WARN_MV) && CONFIG_DIVECAN_HANDSET_WARN_MV > 0
+    return voltage <= threshold;
+#else
+    return voltage < threshold;
+#endif
+}
+
 /**
  * Convert ADC millivolt reading to real-world voltage through a resistor
  * divider. Pure function — no hardware access, extracted for testability.

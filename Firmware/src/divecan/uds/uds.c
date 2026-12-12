@@ -1398,7 +1398,7 @@ static bool claimFlashMaintenance(UDSContext_t *ctx)
     return true;
 }
 
-static void flushWriteDidResponseTxQueue(void)
+void UDS_FlushResponseTxQueue(void)
 {
     uint32_t flushPolls = 0U;
     bool flushDone = false;
@@ -1520,7 +1520,7 @@ static bool writeFactoryFlashEraseDID(UDSContext_t *ctx,
          * dark; the tool should expect the unit to drop off then reboot. */
         buildWriteDidPositiveResponse(ctx, request_data);
         UDS_SendResponse(ctx);
-        flushWriteDidResponseTxQueue();
+        UDS_FlushResponseTxQueue();
 #ifdef CONFIG_FLASH_LOG
         flash_log_pause();
 #endif
@@ -1574,7 +1574,7 @@ static bool writeNvsEraseDID(UDSContext_t *ctx,
          * queued ACK). */
         buildWriteDidPositiveResponse(ctx, request_data);
         UDS_SendResponse(ctx);
-        flushWriteDidResponseTxQueue();
+        UDS_FlushResponseTxQueue();
 #ifdef CONFIG_FLASH_LOG
         /* The settings partition shares the external device with the log; pause the log
          * writer so its sector-erase waits don't fight this erase for the bus. */
@@ -1704,7 +1704,7 @@ static bool writeFaultInjectionDID(UDSContext_t *ctx,
         LOG_WRN("Fault injection: triggering kind %u", kind);
         buildWriteDidPositiveResponse(ctx, request_data);
         UDS_SendResponse(ctx);
-        flushWriteDidResponseTxQueue();
+        UDS_FlushResponseTxQueue();
         if (FAULT_INJECT_KIND_FATAL_OP == kind) {
             FATAL_OP_ERROR(FATAL_TEST_INJECTION);
         } else if (FAULT_INJECT_KIND_HARDFAULT == kind) {

@@ -520,7 +520,7 @@ static volatile struct boot_phase_times *boot_phase_times_get(void)
  * Updates SystemCoreClock (used by clock_control_get_subsys_rate) and
  * recalibrates the SysTick so k_uptime / k_msleep stay correct.
  */
-#ifdef CONFIG_SOC_FAMILY_STM32
+#if defined(CONFIG_SOC_FAMILY_STM32) && !defined(CONFIG_DIVECAN_LOW_POWER)
 
 /* HCLK targets for the two PLL-R operating points (see boost rationale above). */
 #define BOOT_HCLK_BOOST_HZ   48000000U
@@ -582,7 +582,7 @@ static void boot_clock_restore(void)
     set_pll_r_and_recalibrate(LL_RCC_PLLR_DIV_8, RUNTIME_HCLK_HZ,
                               LL_FLASH_LATENCY_0);
 }
-#else /* !CONFIG_SOC_FAMILY_STM32 (native_sim) — no PLL to switch */
+#else /* Fixed clock or native simulation */
 static void boot_clock_boost(void)
 {
 }

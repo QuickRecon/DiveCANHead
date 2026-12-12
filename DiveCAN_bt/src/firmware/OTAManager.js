@@ -48,19 +48,19 @@ export const OTA_TIMEOUTS = {
   download: 30000, // 0x34 erases all of slot1 up front
   transfer: 15000, // first blocks lag while the flash-log writer flushes
   exit: 10000,
-  activate: 12000,
+  activate: 90000, // handset-paced SHA-256 verification can take over a minute
   management: 8000
 };
 
 /**
  * Post-activation confirmation poll cadence. The activated image runs
  * UNCONFIRMED and auto-reverts on the next reboot unless the head's POST
- * confirms it, so we poll MCUBoot status (0xF270) after activation. 30 x 2 s
- * covers the reboot + POST window (reads that fail while the head is rebooting
- * are swallowed and retried).
+ * confirms it, so we poll MCUBoot status (0xF270) after activation. Allow
+ * for the handset-powered scratch swap (about three minutes) and POST.
+ * Reads that fail while the head is rebooting are retried.
  */
 export const OTA_POLL = {
-  attempts: 30,
+  attempts: 150,
   interval: 2000
 };
 

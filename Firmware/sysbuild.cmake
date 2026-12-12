@@ -1,8 +1,29 @@
+# MCUboot configures before the application. Read the same variant fragments
+# to select its clock before the application Kconfig has been evaluated.
+foreach(fragment IN LISTS EXTRA_CONF_FILE)
+    get_filename_component(fragment "${fragment}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_LIST_DIR}")
+    import_kconfig(CONFIG_DIVECAN_ "${fragment}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${fragment}")
+endforeach()
+list(REMOVE_ITEM mcuboot_DTS_EXTRA_CPPFLAGS -DDIVECAN_LOW_POWER)
+if(CONFIG_DIVECAN_LOW_POWER)
+    if(NOT BOARD MATCHES "^divecan_jr(/|$)")
+        message(FATAL_ERROR "DIVECAN_LOW_POWER is supported on DiveCAN Jr")
+    endif()
+    list(APPEND mcuboot_DTS_EXTRA_CPPFLAGS -DDIVECAN_LOW_POWER)
+endif()
+set(mcuboot_DTS_EXTRA_CPPFLAGS "${mcuboot_DTS_EXTRA_CPPFLAGS}" CACHE STRING
+    "Extra MCUboot devicetree preprocessor options" FORCE)
+
 # Shared raw-SD flash module for the MCUBoot child image.  The application adds
 # the same module from its CMakeLists.txt; sysbuild images are separate CMake
 # projects and therefore need the path passed explicitly.
+set(mcuboot_modules "${CMAKE_CURRENT_LIST_DIR}/drivers/sd_flash")
+if(CONFIG_DIVECAN_LOW_POWER)
+    list(APPEND mcuboot_modules "${CMAKE_CURRENT_LIST_DIR}/drivers/mcuboot_handset")
+endif()
 set(mcuboot_EXTRA_ZEPHYR_MODULES
-    "${CMAKE_CURRENT_LIST_DIR}/drivers/sd_flash"
+    "${mcuboot_modules}"
     CACHE INTERNAL "DiveCAN shared MCUBoot modules")
 
 # MainPCB replaces SPI NOR with an SDMMC-backed raw flash device.  Keep these

@@ -27,6 +27,7 @@ PRODUCTION_VARIANTS = (
     "AP_Aren",
     "AP_Paul",
     "eCCR_classic",
+    "eccr-low-power",
     "Sidewinder_Gabriel",
     "TECME",
 )

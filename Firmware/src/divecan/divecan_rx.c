@@ -601,7 +601,7 @@ static void RespPing(const DiveCANMessage_t *message)
 
         Numeric_t supplyVoltage = power_get_battery_voltage(POWER_DEVICE);
         DiveCANError_t bat_err = DIVECAN_ERR_NONE;
-        if (supplyVoltage < power_get_low_battery_threshold()) {
+        if (power_below_warning(supplyVoltage, power_get_low_battery_threshold())) {
             bat_err = DIVECAN_ERR_BAT_LOW;
         }
 

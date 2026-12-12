@@ -66,20 +66,20 @@ class ReleaseScriptTests(unittest.TestCase):
                 self.assertEqual(git("tag", "--list", "v1.2.3"), "")
                 self.assertEqual(git("ls-remote", "--tags", "origin"), "")
 
-    def test_six_variants_are_qualified_and_published_including_tecme(self):
+    def test_seven_variants_are_qualified_and_published_including_tecme(self):
         expected = {
-            "Poseidon_Aren", "AP_Aren", "AP_Paul", "eCCR_classic",
+            "Poseidon_Aren", "AP_Aren", "AP_Paul", "eCCR_classic", "eccr-low-power",
             "Sidewinder_Gabriel", "TECME",
         }
         self.assertEqual(set(release.PRODUCTION_VARIANTS), expected)
         repository = SCRIPT.parents[2]
         workflow = (repository / ".github/workflows/release.yml").read_text()
         matrix = re.search(
-            r"      matrix:\n        variant:\n((?:          - \w+\n)+)",
+            r"      matrix:\n        variant:\n((?:          - [\w-]+\n)+)",
             workflow,
         )
         self.assertIsNotNone(matrix)
-        self.assertEqual(set(re.findall(r"- (\w+)", matrix.group(1))), expected)
+        self.assertEqual(set(re.findall(r"- ([\w-]+)", matrix.group(1))), expected)
         dry_run = workflow.split("- name: Dry-run GitHub Release publish inputs", 1)[1]
         dry_run, publish = dry_run.split("- name: Publish GitHub Release", 1)
         for variant in expected:

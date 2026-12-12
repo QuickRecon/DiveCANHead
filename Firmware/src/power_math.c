@@ -42,6 +42,7 @@ Numeric_t adc_millivolts_to_voltage(int32_t adc_mv, uint16_t divider_ratio_milli
 
 /* Default fallback used if the runtime cache holds an out-of-range
  * value (it shouldn't, since the validator rejects them — defensive). */
+#if !defined(CONFIG_DIVECAN_HANDSET_WARN_MV) || CONFIG_DIVECAN_HANDSET_WARN_MV == 0
 static const Numeric_t LOW_BATT_THRESHOLD_FALLBACK = 6.0f;
 
 /**
@@ -80,6 +81,7 @@ static Numeric_t power_low_battery_threshold_for(BatteryType_t type)
     }
     return threshold;
 }
+#endif
 
 /**
  * @brief Return the low-battery voltage threshold for the active chemistry
@@ -93,6 +95,10 @@ static Numeric_t power_low_battery_threshold_for(BatteryType_t type)
  */
 Numeric_t power_get_low_battery_threshold(void)
 {
+#if defined(CONFIG_DIVECAN_HANDSET_WARN_MV) && CONFIG_DIVECAN_HANDSET_WARN_MV > 0
+    return (Numeric_t)CONFIG_DIVECAN_HANDSET_WARN_MV / MV_TO_V_DIVISOR;
+#else
     return power_low_battery_threshold_for(
         runtime_settings_get_battery_type());
+#endif
 }

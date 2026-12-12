@@ -189,13 +189,25 @@ static Numeric_t sample_battery_voltage(const struct power_config *cfg,
         Status_t ret = adc_read(cfg->battery_adc_dev, &data->batt_seq);
 
         if (0 == ret) {
-            /* Convert raw 12-bit ADC value to millivolts using internal VREF.
-             * The STM32L4 internal ADC uses a 3.0V reference at 12-bit resolution.
-             * Then apply the external resistor divider ratio to get real voltage. */
             int32_t mv = data->batt_sample;
+            int32_t reference_mv = adc_ref_internal(cfg->battery_adc_dev);
+#if DT_NODE_HAS_STATUS(DT_NODELABEL(vref), okay) && defined(CONFIG_DIVECAN_LOW_POWER)
+            /* VDDA follows the handset supply in regulator dropout. */
+            const struct device *vref = DEVICE_DT_GET(DT_NODELABEL(vref));
+            struct sensor_value voltage;
 
-            (void)adc_raw_to_millivolts(adc_ref_internal(cfg->battery_adc_dev),
-                            ADC_GAIN_1, ADC_RESOLUTION_BITS, &mv);
+            ret = device_is_ready(vref) ? sensor_sample_fetch(vref) : -ENODEV;
+            if (ret == 0) {
+                ret = sensor_channel_get(vref, SENSOR_CHAN_VOLTAGE, &voltage);
+            }
+            if (ret != 0) {
+                OP_ERROR_DETAIL(OP_ERR_INT_ADC, (uint32_t)ret);
+                return result;
+            }
+            reference_mv = (int32_t)sensor_value_to_milli(&voltage);
+#endif
+            (void)adc_raw_to_millivolts(reference_mv, ADC_GAIN_1,
+                            ADC_RESOLUTION_BITS, &mv);
 
             result = adc_millivolts_to_voltage(mv, cfg->battery_divider_ratio);
         } else {
@@ -1016,7 +1028,7 @@ static void battery_monitor_thread(void *p1, void *p2, void *p3)
             .voltage = voltage,
             .threshold = threshold,
             .low_battery = (voltage > 0.0f) &&
-                       (voltage < threshold),
+                       power_below_warning(voltage, threshold),
         };
 
         zbus_pub_checked(&chan_battery_status, &status,

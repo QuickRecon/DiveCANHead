@@ -32,6 +32,9 @@
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/logging/log.h>
 #include <string.h>
+#ifdef CONFIG_DIVECAN_LOW_POWER
+#include <psa/crypto.h>
+#endif
 
 #include "uds_ota.h"
 #include "uds.h"
@@ -244,6 +247,32 @@ static void ota_idle_entry(void *obj)
     maint_arena_release(MAINT_ARENA_OWNER_OTA);
 }
 
+/* A low-power Jr requests one physical NOR sector per command. The NOR
+ * driver sleeps while WIP is set. Leave a separate recharge interval once
+ * the chip is ready, before launching the next erase. */
+static Status_t ota_erase_slot(const struct flash_area *fa)
+{
+#ifdef CONFIG_DIVECAN_LOW_POWER
+    const size_t sector_bytes = CONFIG_SPI_NOR_FLASH_LAYOUT_PAGE_SIZE;
+    const uint32_t recharge_ms = 150U;
+    if (fa->fa_size % sector_bytes != 0U) {
+        return -EINVAL;
+    }
+    for (size_t off = 0U; off < fa->fa_size; off += sector_bytes) {
+        Status_t rc = external_flash_area_erase(fa, off, sector_bytes);
+        if (rc != 0) {
+            return rc;
+        }
+        if (off + sector_bytes < fa->fa_size) {
+            (void)k_msleep(recharge_ms);
+        }
+    }
+    return 0;
+#else
+    return external_flash_area_erase(fa, 0U, fa->fa_size);
+#endif
+}
+
 /**
  * @brief Erase slot1 and initialise the streaming flash writer for a new OTA download.
  *
@@ -281,7 +310,7 @@ static bool ota_erase_and_init_download(OtaSmCtx_t *sm,
 #ifdef CONFIG_FLASH_LOG
     flash_log_pause();
 #endif
-    Status_t rc = external_flash_area_erase(fa, 0U, fa->fa_size);
+    Status_t rc = ota_erase_slot(fa);
 #ifdef CONFIG_FLASH_LOG
     flash_log_resume();
 #endif
@@ -651,6 +680,11 @@ static void ota_handle_routine_control(OtaSmCtx_t *sm)
                  * for clarity. */
                 flash_log_pause();
 #endif
+#ifdef CONFIG_DIVECAN_LOW_POWER
+                /* Allow the handset rail to recover from the final hash read
+                 * before programming the external NOR upgrade trailer. */
+                (void)k_msleep(200);
+#endif
                 rc = external_flash_acquire(K_FOREVER);
                 if (0 == rc) {
                     rc = boot_request_upgrade(BOOT_UPGRADE_TEST);
@@ -712,6 +746,7 @@ static enum smf_state_result ota_awaiting_activate_run(void *obj)
 static void ota_activating_entry(void *obj)
 {
     ARG_UNUSED(obj);
+    UDS_FlushResponseTxQueue();
     (void)k_msleep(ACTIVATE_REBOOT_DELAY_MS);
     sys_reboot(SYS_REBOOT_COLD);
 }
@@ -921,6 +956,46 @@ static bool extractSlot1Sha256(const struct flash_area *fa,
     return ok;
 }
 
+#ifdef CONFIG_DIVECAN_LOW_POWER
+/* Check the same on-flash bytes and TLV digest as flash_img_check. Yield
+ * between short NOR reads so the handset supply can recover during validation. */
+static Status_t check_slot_hash_paced(const struct flash_area *fa,
+                                     size_t length, const uint8_t *expected)
+{
+    const size_t burst_bytes = 32U;
+    const int32_t recharge_ms = 8;
+    uint8_t *buffer = getOtaSm()->flash_ctx->buf;
+    uint8_t digest[IMG_SHA256_LEN];
+    size_t digest_len = 0;
+    psa_hash_operation_t hash = psa_hash_operation_init();
+    Status_t rc = -EIO;
+    if (PSA_SUCCESS == psa_hash_setup(&hash, PSA_ALG_SHA_256)) {
+        rc = 0;
+        for (size_t pos = 0; pos < length && rc == 0; ) {
+            size_t count = MIN(length - pos, MIN(burst_bytes, CONFIG_IMG_BLOCK_BUF_SIZE));
+            rc = external_flash_area_read(fa, (off_t)pos, buffer, count);
+            if (rc == 0 && PSA_SUCCESS != psa_hash_update(&hash, buffer, count)) {
+                rc = -EIO;
+            }
+            pos += count;
+            if (rc == 0 && pos < length) {
+                heartbeat_kick(HEARTBEAT_DIVECAN_RX);
+                (void)k_msleep(recharge_ms);
+            }
+        }
+        if (rc == 0) {
+            if (PSA_SUCCESS != psa_hash_finish(&hash, digest, sizeof(digest), &digest_len)) {
+                rc = -EIO;
+            } else if (digest_len != sizeof(digest) || memcmp(digest, expected, sizeof(digest)) != 0) {
+                rc = -EILSEQ;
+            }
+        }
+    }
+    (void)psa_hash_abort(&hash);
+    return rc;
+}
+#endif
+
 /**
  * @brief Verify slot1 contains an image whose SHA-256 matches its TLV.
  *
@@ -941,7 +1016,6 @@ static Status_t validateSlot1(void)
         uint8_t expectedHash[IMG_SHA256_LEN] = {0};
         size_t hashedLen = 0;
         bool gotHash = extractSlot1Sha256(fa, expectedHash, &hashedLen);
-        (void)flash_area_close(fa);
 
         if (!gotHash) {
             LOG_ERR("validateSlot1: no SHA-256 TLV in slot1");
@@ -955,12 +1029,16 @@ static Status_t validateSlot1(void)
                  "validateSlot1 outside an active OTA claim");
             (void)memset(sm->flash_ctx, 0, sizeof(*sm->flash_ctx));
 
+#ifdef CONFIG_DIVECAN_LOW_POWER
+            rc = check_slot_hash_paced(fa, hashedLen, expectedHash);
+#else
             const struct flash_img_check check = {
                 .match = expectedHash,
                 .clen = hashedLen,
             };
             rc = flash_img_check(sm->flash_ctx, &check,
                          PARTITION_ID(slot1_partition));
+#endif
             if (0 != rc) {
                 LOG_ERR("validateSlot1: hash mismatch (%d)", rc);
                 result = rc;
@@ -968,6 +1046,7 @@ static Status_t validateSlot1(void)
                 result = 0;
             }
         }
+        (void)flash_area_close(fa);
     }
     return result;
 }

@@ -34,6 +34,7 @@ import time
 import pytest
 
 from conftest import (
+    NATIVE_SIM_BIN,
     launch_native_sim_firmware,
     relaunch_native_sim_firmware,
     stop_native_sim_firmware,
@@ -45,9 +46,20 @@ import helpers
 pytestmark = pytest.mark.rt_ratio(100)
 
 
-# Battery-type → threshold map from src/power_math.c.  Keep in sync with
-# power_low_battery_threshold_for().
-LI2S_THRESHOLD_V: float = 6.0
+@pytest.fixture(scope="module")
+def handset_warning_mv() -> int:
+    config = NATIVE_SIM_BIN.with_name(".config")
+    if config.is_file():
+        for line in config.read_text().splitlines():
+            if line.startswith("CONFIG_DIVECAN_HANDSET_WARN_MV="):
+                return int(line.split("=", 1)[1])
+    return 0
+
+
+@pytest.fixture
+def low_battery_threshold_v(handset_warning_mv: int) -> float:
+    return handset_warning_mv / 1000 if handset_warning_mv else 6.0
+
 
 # Voltage range used by the HW spec — 2.8 V to 5.0 V in 0.5 V steps when
 # powered from the CAN side. We scale these to match the LI2S threshold:
@@ -119,19 +131,19 @@ def test_indicated_voltage_tracks_source(dut) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_low_battery_clears_when_above_threshold(dut) -> None:
-    """Above the LI2S threshold (6.0 V) the status frame must NOT carry
+def test_low_battery_clears_when_above_threshold(dut, low_battery_threshold_v) -> None:
+    """Above the configured threshold the status frame must NOT carry
     the BAT_LOW bit, and the OBOE frame data[0] must be 1 (OK)."""
     can_bus, shim = dut
 
-    shim.set_battery_voltage(LI2S_THRESHOLD_V + 1.0)
+    shim.set_battery_voltage(low_battery_threshold_v + 1.0)
     helpers.sim_sleep(shim, VOLTAGE_SETTLE_S)
 
     status = _ping_and_get_status(can_bus)
     # data[7] low nibble carries battery state. BAT_LOW = 0x01, BAT_NORM = 0x02.
     assert (status.data[7] & 0x03) != 0x01, (
         f"BAT_LOW bit set in status data[7]=0x{status.data[7]:02X} "
-        f"with battery at {LI2S_THRESHOLD_V + 1.0:.1f} V"
+        f"with battery at {low_battery_threshold_v + 1.0:.1f} V"
     )
 
     oboe = _wait_for_oboe(can_bus)
@@ -140,12 +152,12 @@ def test_low_battery_clears_when_above_threshold(dut) -> None:
     )
 
 
-def test_low_battery_triggers_below_threshold(dut) -> None:
-    """Below the LI2S threshold (6.0 V) the status frame's data[7] must
+def test_low_battery_triggers_below_threshold(dut, low_battery_threshold_v) -> None:
+    """Below the configured threshold the status frame's data[7] must
     carry the BAT_LOW bit and the OBOE frame data[0] must be 0."""
     can_bus, shim = dut
 
-    shim.set_battery_voltage(LI2S_THRESHOLD_V - 1.0)
+    shim.set_battery_voltage(low_battery_threshold_v - 1.0)
     helpers.sim_sleep(shim, VOLTAGE_SETTLE_S)
 
     status = _ping_and_get_status(can_bus)
@@ -155,7 +167,7 @@ def test_low_battery_triggers_below_threshold(dut) -> None:
     assert bat_field == 0x01, (
         f"BAT_LOW expected in data[7] low bits, got 0x{status.data[7]:02X} "
         f"(bat_field=0x{bat_field:02X}); battery at "
-        f"{LI2S_THRESHOLD_V - 1.0:.1f} V"
+        f"{low_battery_threshold_v - 1.0:.1f} V"
     )
 
     oboe = _wait_for_oboe(can_bus)
@@ -164,13 +176,30 @@ def test_low_battery_triggers_below_threshold(dut) -> None:
     )
 
 
-def test_low_battery_at_threshold_boundary(dut) -> None:
-    """The boundary check uses strict less-than (``<``).  At exactly the
-    threshold the alarm should be CLEAR; 0.1 V below it should be SET."""
+@pytest.mark.parametrize(("voltage", "battery_state", "oboe_state"), [
+    (2.975, 0x02, 1),
+    (2.925, 0x01, 0),
+])
+def test_handset_supply_warning(dut, handset_warning_mv, voltage, battery_state, oboe_state):
+    """Check the dedicated 2.95 V warning on both CAN status messages."""
+    if not handset_warning_mv:
+        pytest.skip("dedicated handset supply warning is disabled")
+    assert handset_warning_mv == 2950
+
+    can_bus, shim = dut
+    shim.set_battery_voltage(voltage)
+    helpers.sim_sleep(shim, VOLTAGE_SETTLE_S)
+
+    assert _ping_and_get_status(can_bus).data[7] & 0x03 == battery_state
+    assert _wait_for_oboe(can_bus).data[0] == oboe_state
+
+
+def test_low_battery_at_threshold_boundary(dut, low_battery_threshold_v) -> None:
+    """Verify that the alarm changes state on either side of the threshold."""
     can_bus, shim = dut
 
     # 0.1 V above threshold → clear
-    shim.set_battery_voltage(LI2S_THRESHOLD_V + 0.1)
+    shim.set_battery_voltage(low_battery_threshold_v + 0.1)
     helpers.sim_sleep(shim, VOLTAGE_SETTLE_S)
     status = _ping_and_get_status(can_bus)
     assert (status.data[7] & 0x03) != 0x01, (
@@ -179,7 +208,7 @@ def test_low_battery_at_threshold_boundary(dut) -> None:
     )
 
     # 0.1 V below threshold → set
-    shim.set_battery_voltage(LI2S_THRESHOLD_V - 0.1)
+    shim.set_battery_voltage(low_battery_threshold_v - 0.1)
     helpers.sim_sleep(shim, VOLTAGE_SETTLE_S)
     status = _ping_and_get_status(can_bus)
     assert (status.data[7] & 0x03) == 0x01, (

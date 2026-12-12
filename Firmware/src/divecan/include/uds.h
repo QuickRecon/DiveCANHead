@@ -205,4 +205,7 @@ bool UDS_IsInDive(void);
  */
 void UDS_SendResponse(UDSContext_t *ctx);
 
+/** Poll the RX-owned ISO-TP TX queue before a blocking operation or reboot. */
+void UDS_FlushResponseTxQueue(void);
+
 #endif /* UDS_H */
